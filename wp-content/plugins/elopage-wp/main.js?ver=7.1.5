@@ -1,0 +1,269 @@
+jQuery(document).ready(function () {
+  console.log('v4.7');
+
+  const STATSIG_STORAGE_KEY = 'statsig_user_id';
+
+  const SELECTORS = {
+    trackedButtons: [
+      '.ablefy-trial-btn a',
+      '#elopagewp-login-btn a',
+      '#book-demo-btn a',
+      '.cstm_mobile-link-only a',
+      '.elopagewp-essential-plan-btn a',
+      '.cstm-free-trial-button a',
+      '.cstm-klarna-buttons a',
+    ],
+    testCampaignLinks: 'a.trial-campaign_cf-button',
+  };
+
+  const getCurrentLocale = () =>
+    window?.Weglot?.options?.current_language || 'de';
+
+  const isCookiebotReady = () =>
+    typeof window?.Cookiebot?.getCookie === 'function';
+
+  const getCookie = (name) => {
+    if (!isCookiebotReady()) {
+      return null;
+    }
+
+    return window.Cookiebot.getCookie(name);
+  };
+
+  const getTrackingData = () => {
+    const currentParams = new URLSearchParams(window.location.search);
+
+    return {
+      consent: getCookie('CookieConsent'),
+      initialTrafficSource: getCookie('initialTrafficSource'),
+      fbp: getCookie('_fbp'),
+      statsigUserId: localStorage.getItem(STATSIG_STORAGE_KEY),
+      contentId: currentParams.get('content_id'),
+      epid: currentParams.get('epid'),
+      currentParams,
+    };
+  };
+
+  /**
+   * Adds parameters that are NOT dependent on Cookiebot.
+   */
+  const addNonCookiebotTrackingParams = (url, data) => {
+    const params = {
+      user_session: data.statsigUserId,
+      content_id: data.contentId,
+      epid: data.epid,
+    };
+
+    Object.entries(params).forEach(([key, value]) => {
+      if (value) {
+        url.searchParams.set(key, value);
+      }
+    });
+
+    return url;
+  };
+
+  /**
+   * Adds parameters that depend on Cookiebot.
+   */
+  const addCookiebotTrackingParams = (url, data) => {
+    const params = {
+      cc: data.consent,
+      its: data.initialTrafficSource,
+    };
+
+    Object.entries(params).forEach(([key, value]) => {
+      if (value) {
+        url.searchParams.set(key, value);
+      }
+    });
+
+    return url;
+  };
+
+  /**
+   * Adds _fbp specifically for testCampaignLinks.
+   */
+  const addFbpTrackingParam = (url, data) => {
+    if (data.fbp) {
+      url.searchParams.set('_fbp', data.fbp);
+    }
+
+    return url;
+  };
+
+  /**
+   * Existing logic for trial-campaign_cf-button.
+   * This intentionally keeps the current behavior:
+   * - all current URL params are copied
+   * - Cookiebot-dependent params are added when available
+   */
+  const addTrackingParams = (
+    url,
+    data,
+    { includeCurrentParams = false, includeFbp = false } = {}
+  ) => {
+    if (includeCurrentParams) {
+      data.currentParams.forEach((value, key) => {
+        if (!url.searchParams.has(key)) {
+          url.searchParams.set(key, value);
+        }
+      });
+    }
+
+    addNonCookiebotTrackingParams(url, data);
+    addCookiebotTrackingParams(url, data);
+
+    if (includeFbp) {
+      addFbpTrackingParam(url, data);
+    }
+
+    return url;
+  };
+
+  const applyCurrentLocale = (url) => {
+    if (url.searchParams.has('locale')) {
+      url.searchParams.set('locale', getCurrentLocale());
+    }
+
+    return url;
+  };
+
+  const buildUrl = (href, options = {}) => {
+    const url = new URL(href, window.location.origin);
+    const trackingData = getTrackingData();
+
+    addTrackingParams(url, trackingData, options);
+
+    if (options.applyLocale) {
+      applyCurrentLocale(url);
+    }
+
+    return url;
+  };
+
+  const openTrackedLink = (element) => {
+    const href = element.getAttribute('href');
+
+    if (!href) {
+      return;
+    }
+
+    const target = element.getAttribute('target') || '_self';
+
+    const url = buildUrl(href, {
+      applyLocale: true,
+    });
+
+    window.open(url.toString(), target);
+  };
+
+  const handleTrackedClick = (event) => {
+    event.preventDefault();
+    openTrackedLink(event.currentTarget);
+  };
+
+  const bindClickHandlers = (selector) => {
+    document.querySelectorAll(selector).forEach((element) => {
+      element.addEventListener('click', handleTrackedClick);
+    });
+  };
+
+  const bindTrackedButtons = () => {
+    SELECTORS.trackedButtons.forEach(bindClickHandlers);
+  };
+
+  /**
+   * Push CTA click event to dataLayer.
+   */
+  const handleTestCampaignClick = () => {
+    window.dataLayer = window.dataLayer || [];
+
+    window.dataLayer.push({
+      event: 'wp_campaign_cf_lp__cta_click',
+    });
+  };
+
+  /**
+   * Existing trial campaign logic.
+   * Keep this behavior unchanged.
+   */
+  const prepareTestCampaignLinks = () => {
+    const links = document.querySelectorAll(
+      SELECTORS.testCampaignLinks
+    );
+
+    links.forEach((element) => {
+      const originalHref =
+        element.dataset.originalHref ||
+        element.getAttribute('href');
+
+      if (!originalHref) {
+        return;
+      }
+
+      element.dataset.originalHref = originalHref;
+
+      // Prevent adding the click listener multiple times
+      // when Cookiebot events trigger this function again.
+      if (!element.dataset.ctaClickBound) {
+        element.addEventListener(
+          'click',
+          handleTestCampaignClick
+        );
+
+        element.dataset.ctaClickBound = 'true';
+      }
+
+      try {
+        const url = buildUrl(originalHref, {
+          includeCurrentParams: true,
+          includeFbp: true,
+        });
+
+        element.setAttribute('href', url.toString());
+
+        console.log(
+          'TEST CAMPAIGN prepared:',
+          url.toString()
+        );
+      } catch (error) {
+        console.error(
+          'TEST CAMPAIGN invalid URL:',
+          originalHref,
+          error
+        );
+      }
+    });
+  };
+
+  const initCookiebotListeners = () => {
+    window.addEventListener(
+      'CookiebotOnLoad',
+      prepareTestCampaignLinks
+    );
+
+    window.addEventListener(
+      'CookiebotOnAccept',
+      () => {
+        // Prepare links immediately after consent.
+        prepareTestCampaignLinks();
+
+        // Give Meta Pixel time to create the _fbp cookie.
+        setTimeout(() => {
+          prepareTestCampaignLinks();
+        }, 1000);
+      }
+    );
+
+    window.addEventListener(
+      'CookiebotOnDecline',
+      prepareTestCampaignLinks
+    );
+
+    prepareTestCampaignLinks();
+  };
+
+  bindTrackedButtons();
+  initCookiebotListeners();
+});
