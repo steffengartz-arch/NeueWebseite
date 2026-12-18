@@ -12,3 +12,13 @@ python3 -m http.server 8000
 ```
 
 Dann http://localhost:8000 öffnen.
+
+## Liebscher & Bracht – Payment-Seite (`liebscher-bracht-payment/`)
+
+Statische Kopie von `https://shop.liebscher-bracht.academy/s/liebscher-bracht/trainer/payment`
+(Stand: 18.12.2026), als Grundlage für Verbesserungen mit Kundentipps.
+
+- CSS, Icon-Fonts und Zahlungsart-Icons liegen lokal unter `assets/`.
+- Produktbilder (cdn.myablefy.com, S3) und Schriften (fonts.ablefy.io) werden weiterhin von dort geladen.
+- Alle Skripte (Next.js, Tracking) wurden entfernt: Das Formular ist nur Optik und schickt nichts ab.
+- Links auf AGB, Datenschutz, Impressum usw. zeigen auf den Live-Shop.
