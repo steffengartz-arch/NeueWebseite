@@ -22,3 +22,6 @@ Statische Kopie von `https://shop.liebscher-bracht.academy/s/liebscher-bracht/tr
 - Produktbilder (cdn.myablefy.com, S3) und Schriften (fonts.ablefy.io) werden weiterhin von dort geladen.
 - Alle Skripte (Next.js, Tracking) wurden entfernt: Das Formular ist nur Optik und schickt nichts ab.
 - Links auf AGB, Datenschutz, Impressum usw. zeigen auf den Live-Shop.
+- `TIPPS.md`: Conversion-Tipps für den Kunden.
+- `optimiert.html`: Seite mit überarbeiteter Produktbeschreibung (Formular unverändert), Textblock zum Übernehmen in `optimiert-beschreibung.html`.
+- `vorschau-original.png` / `vorschau-optimiert.png`: Screenshots zum Vergleich.
